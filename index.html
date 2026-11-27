@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AllerCard Hybrid</title>
+  <meta name="description" content="Check a menu for food allergens on the device with Gemini Nano via Firebase AI Logic hybrid inference, falling back to the cloud when needed.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>AllerCard Hybrid</h1>
+    <p class="lead">Your allergy list stays on this device. The menu is read on-device when Chrome's built-in AI is ready, and in the cloud only when it is not.</p>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="status-title">
+      <h2 id="status-title">Status</h2>
+      <ul class="status">
+        <li><span class="k">Firebase</span> <span id="st-firebase">checking</span></li>
+        <li><span class="k">On-device AI (Chrome)</span> <span id="st-device">checking</span></li>
+        <li><span class="k">Last check ran</span> <span id="st-source" class="badge badge-none">none yet</span></li>
+      </ul>
+      <p id="config-reason" class="notice" hidden></p>
+    </section>
+
+    <section class="panel" aria-labelledby="profile-title">
+      <h2 id="profile-title">1. Your allergens</h2>
+      <p class="hint">Saved only in this browser (localStorage). It is never sent to Firebase or the cloud model.</p>
+      <p class="hint scope"><strong>Scope:</strong> only the nine 特定原材料 (えび, かに, 小麦, そば, 卵, 乳, 落花生, くるみ, カシューナッツ) are checked. 特定原材料に準ずるもの (for example アーモンド, ピスタチオ) are not covered.</p>
+      <div class="chips" id="profile"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="menu-title">
+      <h2 id="menu-title">2. Check a menu</h2>
+      <label class="field">
+        <span>Menu text (Japanese or English)</span>
+        <textarea id="menu-text" rows="5" placeholder="例: 鶏の唐揚げ 醤油ダレ（小麦・卵）、白身魚のムニエル バターソース"></textarea>
+      </label>
+      <label class="field">
+        <span>Or a menu photo (PNG or JPEG)</span>
+        <input id="menu-image" type="file" accept="image/png,image/jpeg">
+      </label>
+
+      <fieldset class="mode">
+        <legend>Where to read the menu</legend>
+        <label><input type="radio" name="mode" value="auto" checked> Auto: device first, cloud if the device is not ready</label>
+        <label><input type="radio" name="mode" value="deviceOnly"> Device only: nothing is sent to the cloud</label>
+      </fieldset>
+
+      <div class="actions">
+        <button id="btn-prepare" type="button" class="ghost">Prepare on-device model</button>
+        <button id="btn-check" type="button" class="primary">Check this menu</button>
+      </div>
+      <p id="prepare-progress" class="hint" aria-live="polite"></p>
+
+      <div id="result" class="result" aria-live="polite" hidden></div>
+
+      <details id="manual" class="manual">
+        <summary>Check by hand (works without AI)</summary>
+        <p class="hint">Tick the allergens you see in the dish. This does not use AI.</p>
+        <div class="chips" id="manual-chips"></div>
+        <button id="btn-manual" type="button" class="ghost">Compare with my list</button>
+        <p id="manual-result" class="result-line" aria-live="polite"></p>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="card-title">
+      <h2 id="card-title">3. Card to show staff</h2>
+      <div class="lang" role="radiogroup" aria-label="Card language">
+        <label><input type="radio" name="lang" value="ja" checked> 日本語</label>
+        <label><input type="radio" name="lang" value="en"> English</label>
+      </div>
+      <div id="card" class="card"><p id="card-text"></p></div>
+      <button id="btn-full" type="button" class="ghost">Toggle full screen card</button>
+    </section>
+
+    <section class="panel note" aria-labelledby="why-title">
+      <h2 id="why-title">Why hybrid</h2>
+      <ul>
+        <li>Allergy data is health data. The allergy list is matched in the browser; the model never receives it.</li>
+        <li>When the on-device model is used, the menu stays on the device too.</li>
+        <li>When the device cannot run the model, only the menu (text or photo) goes to the cloud model, and the result shows where it ran.</li>
+      </ul>
+      <p class="disclaimer">This is an estimate, not a guarantee. Always confirm with the staff before eating.</p>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
