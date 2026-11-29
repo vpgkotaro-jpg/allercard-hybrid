@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ALLERGEN_IDS, EXTRACTION_SCHEMA, normalizeProfile, parseModelJson, toAllergenId, matchMenu, buildCard,
-  describeSource, runExtraction, deviceOnlyNote,
+  describeSource, runExtraction, deviceOnlyNote, scanMenuText,
 } from '../logic.js';
 
 test('normalizeProfile keeps only known ids, unique, in official order', () => {
@@ -122,4 +122,36 @@ test('deviceOnlyNote explains each Chrome state without suggesting a cloud fallb
 test('describeSource no longer claims the menu was sent nowhere', () => {
   assert.doesNotMatch(describeSource('ON_DEVICE'), /anywhere/);
   assert.match(describeSource('ON_DEVICE'), /not sent to the cloud/);
+});
+
+test('scanMenuText finds allergen words written in the menu text (Japanese and English)', () => {
+  // The menu the on-device model once read as "wheat" only.
+  assert.deepEqual(scanMenuText('鶏の唐揚げ定食（衣に小麦粉・卵を使用）、ざるそば、チーズケーキ'),
+    ['egg', 'milk', 'wheat', 'buckwheat']);
+  assert.deepEqual(scanMenuText('Chicken karaage with soy glaze (wheat, egg), white fish meunière with butter sauce, rice'),
+    ['egg', 'milk', 'wheat']);
+  assert.deepEqual(scanMenuText('ＥＧＧ　サンド'), ['egg']); // full-width letters
+});
+
+test('scanMenuText returns nothing for a menu without the listed words, or for no text', () => {
+  assert.deepEqual(scanMenuText('焼き鮭定食（白ごはん、わかめの酢の物）、グリーンサラダ（レタス・トマト・オリーブオイル）'), []);
+  assert.deepEqual(scanMenuText(''), []);
+  assert.deepEqual(scanMenuText(undefined), []);
+});
+
+test('a word match turns a model miss into a conflict', () => {
+  const model = ['wheat']; // the model missed egg
+  const kw = scanMenuText('衣に小麦粉・卵を使用').filter((id) => !model.includes(id));
+  const m = matchMenu(['egg'], [...model, ...kw], [], false);
+  assert.equal(m.status, 'conflict');
+  assert.deepEqual(m.conflicts, ['egg']);
+});
+
+test('a word match on another allergen does not turn an empty model answer into "no match"', () => {
+  // Profile egg, menu mentions only wheat, model gave an empty answer.
+  const kw = scanMenuText('小麦のパン');
+  assert.deepEqual(kw, ['wheat']);
+  assert.equal(matchMenu(['egg'], kw, [], true).status, 'unreadable');
+  // A word match on the user's own allergen still wins over "unreadable".
+  assert.equal(matchMenu(['wheat'], kw, [], true).status, 'conflict');
 });

@@ -85,6 +85,25 @@ export function toAllergenId(value) {
   return null;
 }
 
+// Plain-code safety net for menu text. It looks for the listed spellings of the
+// nine allergens (TERMS above) written in the text itself. On a real device the
+// on-device model once missed "卵" that was written in the menu, so the app adds
+// these ids to the model's result. It only adds; it never removes what the model
+// found. Matching is by substring, so it errs toward a match (for example
+// "豆乳" also matches milk); a wrong match only leads to a check with the staff.
+export function scanMenuText(text) {
+  if (typeof text !== 'string' || !text) return [];
+  const hay = text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const hits = new Set();
+  for (const [id, terms] of Object.entries(TERMS)) {
+    for (const t of terms) {
+      const needle = t.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+      if (needle && hay.includes(needle)) { hits.add(id); break; }
+    }
+  }
+  return normalizeProfile([...hits]);
+}
+
 export function buildExtractionPrompt() {
   const ids = ALLERGEN_IDS.join(', ');
   return [

@@ -19,9 +19,9 @@ Without a Firebase configuration, the page still works: use "Check by hand".
 
 ## On-device model (Chrome)
 
-- Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, then restart Chrome.
 - Check the state in DevTools with `await LanguageModel.availability();`.
-- Click "Prepare on-device model" once. The model download can take several minutes.
+- Click "Prepare on-device model" once. The model download can take several minutes. Chrome needs at least 22 GB of free disk space to download it.
+- On Chrome 158 (macOS) no flag was needed. On older versions you may need `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`.
 
 ## Checked on a real device
 
@@ -31,10 +31,13 @@ Chrome 157 on macOS 15.5 (Apple silicon), November 27, 2026, while the on-device
 - Device only: the app did not call the model, said the model was not ready, and sent nothing to the cloud.
 - Check by hand and the staff card (Japanese / English, full screen) worked.
 
-Not yet checked on a device:
+Chrome 158 on macOS (Apple silicon), November 29, 2026, after the on-device model finished downloading (`availability()` returned `available` for text and for text + image):
 
-- The on-device model itself ("Checked on this device"), with Japanese menu text and `expectedInputs: [{ type: 'text', languages: ['en'] }]` (the documented example form).
-- The `{ type: 'image' }` entry in `expectedInputs` for photos.
+- Auto and Device only, Japanese menu text with egg and wheat: found egg and wheat, "Checked on this device". Japanese text with `languages: ['en']` gave no warning or error.
+- Device only, a picture (PNG) of the same menu text: found egg and wheat on the device (about 40 seconds).
+- Network blocked inside the page (fetch and XHR made to fail; not a real airplane-mode test): Auto still ran on the device and made no network request.
+- A menu with none of the nine allergens: the on-device model did not answer clearly, so the app said it could not read the menu and asked the user to confirm with the staff.
+- The on-device model is not deterministic. In one run it reported only wheat for a menu that says 卵 (egg). Because of this, the app also matches allergen words in the menu text in plain code (`scanMenuText` in `logic.js`). This can only add allergens to the result, never remove them. It does not help with photos.
 
 ## App Check (local development)
 
@@ -46,7 +49,7 @@ Firebase AI Logic requires App Check. For local work, set `USE_APP_CHECK_DEBUG_T
 npm test
 ```
 
-The tests use a mock of the Firebase AI SDK. They check how the hybrid engine is configured (`PREFER_ON_DEVICE` or `ONLY_ON_DEVICE`, structured output schema), that the allergy list is never sent to the model, and the matching rules.
+The tests use a mock of the Firebase AI SDK. They check how the hybrid engine is configured (`PREFER_ON_DEVICE` or `ONLY_ON_DEVICE`, structured output schema), that the allergy list is never sent to the model, the matching rules, and the word match on menu text.
 
 ## Files
 
@@ -61,6 +64,7 @@ The tests use a mock of the Firebase AI SDK. They check how the hybrid engine is
 - The check is an estimate. Menus may not list every ingredient. Confirm with the staff before eating.
 - The on-device model takes one turn at a time and no tools.
 - Only the nine 特定原材料 are checked: えび, かに, 小麦, そば, 卵, 乳, 落花生, くるみ, カシューナッツ. Source: Consumer Affairs Agency notice of April 1, 2026 (令和8年4月1日事務連絡), https://www.caa.go.jp/policies/policy/food_labeling/food_sanitation/allergy/assets/food_labeling_cms204_260401_01.pdf . 特定原材料に準ずるもの (for example almond and pistachio) are not covered.
+- The word match on menu text uses a short fixed word list and simple substring matching, so it can flag words that only look like an allergen (for example 豆乳, soy milk, counts as milk).
 - Matching is done in the browser. Only the menu (text or photo) and a fixed instruction are sent to the model.
 
 ## License

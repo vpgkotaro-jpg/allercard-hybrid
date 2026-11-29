@@ -1,6 +1,6 @@
 import { FIREBASE_CONFIG, APP_CHECK_SITE_KEY, USE_APP_CHECK_DEBUG_TOKEN } from './firebase-config.js';
 import {
-  ALLERGENS, normalizeProfile, matchMenu, buildCard, describeSource, runExtraction, labelEn, deviceOnlyNote,
+  ALLERGENS, normalizeProfile, matchMenu, buildCard, describeSource, runExtraction, labelEn, deviceOnlyNote, scanMenuText,
 } from './logic.js';
 import { createHybridEngine, fileToBase64 } from './adapter.js';
 
@@ -193,8 +193,12 @@ function showResult(kind, title, lines, source) {
   }
 }
 
-function renderMatch(match, source) {
+function renderMatch(match, source, keywordIds = []) {
   const extra = match.uncertain.length ? [`Unclear wording: ${match.uncertain.join(', ')}`] : [];
+  const kwHits = keywordIds.filter((id) => match.conflicts.includes(id));
+  if (kwHits.length) {
+    extra.push(`Found by word match in the menu text (the model did not report it): ${kwHits.map(labelEn).join(', ')}`);
+  }
   if (match.status === 'conflict') {
     showResult('conflict', 'May contain your allergens', [
       `Found: ${match.conflicts.map(labelEn).join(', ')}`,
@@ -282,8 +286,15 @@ async function onCheck() {
     if (file) input.image = { data: await fileToBase64(file), mimeType: file.type };
     const out = await runExtraction(engine, input);
     setSource(out.source);
-    const match = matchMenu(profile, out.found, out.uncertain, out.empty);
-    renderMatch(match, out.source);
+    // Words written in the menu text are also matched in plain code, so an
+    // allergen the model missed is still reported (see scanMenuText).
+    const keywordIds = scanMenuText(menuText).filter((id) => !out.found.includes(id));
+    const found = [...out.found, ...keywordIds];
+    // Pass out.empty unchanged: a word match on someone else's allergen must not turn
+    // "could not read" into "no match". matchMenu checks conflicts first, so a word
+    // match on the user's own allergen is still reported.
+    const match = matchMenu(profile, found, out.uncertain, out.empty);
+    renderMatch(match, out.source, keywordIds);
   } catch (err) {
     setSource(null);
     if (deviceOnly) {
