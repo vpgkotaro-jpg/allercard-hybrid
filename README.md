@@ -34,7 +34,7 @@ Chrome 157 on macOS 15.5 (Apple silicon), November 27, 2026, while the on-device
 Chrome 158 on macOS (Apple silicon), November 29, 2026, after the on-device model finished downloading (`availability()` returned `available` for text and for text + image):
 
 - Auto and Device only, Japanese menu text with egg and wheat: found egg and wheat, "Checked on this device". Japanese text with `languages: ['en']` gave no warning or error.
-- Device only, a picture (PNG) of the same menu text: found egg and wheat on the device (about 40 seconds).
+- Device only, a picture of the same menu text: found egg and wheat on the device, both as PNG (about 40 seconds) and as JPEG (about 20 seconds).
 - Network blocked inside the page (fetch and XHR made to fail; not a real airplane-mode test): Auto still ran on the device and made no network request.
 - A menu with none of the nine allergens: the on-device model did not answer clearly, so the app said it could not read the menu and asked the user to confirm with the staff.
 - The on-device model is not deterministic. In one run it reported only wheat for a menu that says 卵 (egg). Because of this, the app also matches allergen words in the menu text in plain code (`scanMenuText` in `logic.js`). This can only add allergens to the result, never remove them. It does not help with photos.
